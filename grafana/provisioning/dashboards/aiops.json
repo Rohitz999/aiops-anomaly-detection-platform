@@ -1,71 +1,172 @@
-cat > ~/aiops-platform/grafana/provisioning/dashboards/aiops.json <<'EOF'
 {
   "uid": "aiops-overview",
   "title": "AIOps Platform Overview",
+  "tags": ["aiops", "prometheus", "ml", "incidents"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
-  "refresh": "30s",
+  "version": 3,
+  "refresh": "15s",
+  "time": {"from": "now-6h", "to": "now"},
+  "links": [
+    {"title": "IT Ops Command UI", "type": "link", "url": "http://16.4.84.68:8080", "targetBlank": true},
+    {"title": "Prometheus", "type": "link", "url": "http://16.4.84.68:9090", "targetBlank": true},
+    {"title": "Alertmanager", "type": "link", "url": "http://16.4.84.68:9093", "targetBlank": true},
+    {"title": "Correlation API", "type": "link", "url": "http://16.4.84.68:9095/incidents", "targetBlank": true}
+  ],
   "panels": [
     {
       "id": 1,
-      "type": "stat",
-      "title": "Targets Up",
-      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
-      "targets": [{"expr": "count(up == 1)", "refId": "A"}],
-      "fieldConfig": {"defaults": {"unit": "none"}, "overrides": []}
+      "type": "row",
+      "title": "1. Service Overview & Health",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 0},
+      "collapsed": false
     },
     {
       "id": 2,
       "type": "stat",
-      "title": "Firing Alerts",
-      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0},
-      "targets": [{"expr": "count(ALERTS{alertstate=\"firing\"})", "refId": "A"}],
-      "fieldConfig": {"defaults": {"unit": "none"}, "overrides": []}
+      "title": "Monitored Targets Up",
+      "gridPos": {"h": 4, "w": 4, "x": 0, "y": 1},
+      "targets": [{"expr": "count(up == 1)", "refId": "A"}],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "value"},
+      "fieldConfig": {"defaults": {"unit": "none", "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}
     },
     {
       "id": 3,
       "type": "stat",
-      "title": "Anomaly Flag",
-      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0},
-      "targets": [{"expr": "aiops_anomaly_flag", "refId": "A"}],
-      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {"0": {"text": "Normal", "color": "green"}, "1": {"text": "ANOMALY", "color": "red"}}}]}, "overrides": []}
+      "title": "Firing Alerts",
+      "gridPos": {"h": 4, "w": 4, "x": 4, "y": 1},
+      "targets": [{"expr": "count(ALERTS{alertstate=\"firing\"})", "refId": "A"}],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "value"},
+      "fieldConfig": {"defaults": {"unit": "none", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}, "overrides": []}
     },
     {
       "id": 4,
       "type": "stat",
-      "title": "Disk Usage %",
-      "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0},
-      "targets": [{"expr": "(1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}) * 100", "refId": "A"}],
-      "fieldConfig": {"defaults": {"unit": "percent", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 80}, {"color": "red", "value": 90}]}}, "overrides": []}
+      "title": "ML Anomaly Flag",
+      "gridPos": {"h": 4, "w": 4, "x": 8, "y": 1},
+      "targets": [{"expr": "aiops_anomaly_flag", "refId": "A"}],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "value"},
+      "fieldConfig": {"defaults": {"unit": "none", "mappings": [{"type": "value", "options": {"0": {"text": "Normal", "color": "green"}, "1": {"text": "ANOMALY", "color": "red"}}}]}, "overrides": []}
     },
     {
       "id": 5,
+      "type": "gauge",
+      "title": "Root Disk Usage %",
+      "gridPos": {"h": 4, "w": 4, "x": 12, "y": 1},
+      "targets": [{"expr": "(1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}) * 100", "refId": "A"}],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 80}, {"color": "red", "value": 90}]}}, "overrides": []}
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "CPU Usage %",
+      "gridPos": {"h": 4, "w": 4, "x": 16, "y": 1},
+      "targets": [{"expr": "100 - (avg(rate(node_cpu_seconds_total{mode=\"idle\"}[1m])) * 100)", "refId": "A"}],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "value"},
+      "fieldConfig": {"defaults": {"unit": "percent"}, "overrides": []}
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Memory Usage %",
+      "gridPos": {"h": 4, "w": 4, "x": 20, "y": 1},
+      "targets": [{"expr": "(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100", "refId": "A"}],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "value"},
+      "fieldConfig": {"defaults": {"unit": "percent"}, "overrides": []}
+    },
+
+    {
+      "id": 8,
+      "type": "row",
+      "title": "2. Anomaly Detection & Baselines",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 5},
+      "collapsed": false
+    },
+    {
+      "id": 9,
       "type": "timeseries",
-      "title": "CPU / Memory Usage %",
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+      "title": "ML Anomaly Score (baseline band -0.10 = anomaly threshold)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 6},
+      "targets": [
+        {"expr": "aiops_anomaly_score", "legendFormat": "score", "refId": "A"},
+        {"expr": "aiops_anomaly_flag", "legendFormat": "flag", "refId": "B"}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"lineWidth": 2, "fillOpacity": 15, "thresholdsStyle": {"mode": "line"}}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": -0.10}]}}, "overrides": []}
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "CPU & Memory Usage %",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 6},
       "targets": [
         {"expr": "100 - (avg(rate(node_cpu_seconds_total{mode=\"idle\"}[1m])) * 100)", "legendFormat": "CPU %", "refId": "A"},
         {"expr": "(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100", "legendFormat": "Memory %", "refId": "B"}
       ],
       "fieldConfig": {"defaults": {"unit": "percent"}, "overrides": []}
     },
+
     {
-      "id": 6,
-      "type": "timeseries",
-      "title": "ML Anomaly Score",
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
-      "targets": [{"expr": "aiops_anomaly_score", "legendFormat": "score", "refId": "A"}],
-      "fieldConfig": {"defaults": {}, "overrides": []}
+      "id": 11,
+      "type": "row",
+      "title": "3. Disk Space & Capacity",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 14},
+      "collapsed": false
     },
     {
-      "id": 7,
+      "id": 12,
+      "type": "gauge",
+      "title": "Root Free Space (GB)",
+      "gridPos": {"h": 7, "w": 6, "x": 0, "y": 15},
+      "targets": [{"expr": "node_filesystem_avail_bytes{mountpoint=\"/\"} / 1024 / 1024 / 1024", "refId": "A"}],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {"unit": "decgbytes", "min": 0, "max": 20, "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "orange", "value": 2}, {"color": "green", "value": 5}]}}, "overrides": []}
+    },
+    {
+      "id": 13,
+      "type": "gauge",
+      "title": "Root Total Size (GB)",
+      "gridPos": {"h": 7, "w": 6, "x": 6, "y": 15},
+      "targets": [{"expr": "node_filesystem_size_bytes{mountpoint=\"/\"} / 1024 / 1024 / 1024", "refId": "A"}],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {"unit": "decgbytes", "min": 0, "max": 20}, "overrides": []}
+    },
+    {
+      "id": 14,
       "type": "timeseries",
-      "title": "Disk Usage % Over Time",
-      "gridPos": {"h": 7, "w": 24, "x": 0, "y": 12},
+      "title": "Disk Usage % (root) — 80/90 thresholds",
+      "gridPos": {"h": 7, "w": 12, "x": 12, "y": 15},
       "targets": [{"expr": "(1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}) * 100", "legendFormat": "disk %", "refId": "A"}],
-      "fieldConfig": {"defaults": {"unit": "percent"}, "overrides": []}
+      "fieldConfig": {"defaults": {"unit": "percent", "custom": {"thresholdsStyle": {"mode": "line"}}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 80}, {"color": "red", "value": 90}]}}, "overrides": []}
+    },
+
+    {
+      "id": 15,
+      "type": "row",
+      "title": "4. Active Incidents (Grafana OnCall-style)",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 22},
+      "collapsed": false
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Firing Alerts (grouped by alertname/instance)",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 23},
+      "targets": [
+        {"expr": "ALERTS{alertstate=\"firing\"}", "format": "table", "instant": true, "refId": "A"}
+      ],
+      "options": {"showHeader": true}
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Disk I/O Read/Write Bytes",
+      "gridPos": {"h": 7, "w": 24, "x": 0, "y": 31},
+      "targets": [
+        {"expr": "rate(node_disk_read_bytes_total[1m])", "legendFormat": "read {{device}}", "refId": "A"},
+        {"expr": "rate(node_disk_written_bytes_total[1m])", "legendFormat": "write {{device}}", "refId": "B"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "Bps"}, "overrides": []}
     }
   ]
 }
-EOF
