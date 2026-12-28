@@ -1,0 +1,126 @@
+services:
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: aiops-prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.enable-lifecycle'
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    restart: unless-stopped
+    networks:
+      - aiops
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: aiops-alertmanager
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    restart: unless-stopped
+    networks:
+      - aiops
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: aiops-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    restart: unless-stopped
+    networks:
+      - aiops
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: aiops-node-exporter
+    command:
+      - '--path.rootfs=/host'
+    ports:
+      - "9100:9100"
+    volumes:
+      - /:/host:ro,rslave
+    restart: unless-stopped
+    networks:
+      - aiops
+
+  correlation:
+    build:
+      context: ./correlation
+      dockerfile: Dockerfile
+    container_name: aiops-correlation
+    ports:
+      - "9095:9095"
+    environment:
+      - PROMETHEUS_URL=http://prometheus:9090
+      - LOG_LEVEL=INFO
+    volumes:
+      - ./correlation/config.yaml:/app/config.yaml:ro
+      - ./correlation/data:/app/data
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - aiops
+
+  ml-detector:
+    build:
+      context: ./ml
+      dockerfile: Dockerfile
+    container_name: aiops-ml-detector
+    ports:
+      - "9101:9101"
+    environment:
+      - LOG_LEVEL=INFO
+      - DETECT_INTERVAL_S=60
+    volumes:
+      - ./ml/model.joblib:/app/model.joblib
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - aiops
+
+  ui:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    container_name: aiops-ui
+    ports:
+      - "8080:8080"
+    environment:
+      - PROMETHEUS_URL=http://prometheus:9090
+      - ALERTMANAGER_URL=http://alertmanager:9093
+      - CORRELATION_URL=http://correlation:9095
+      - LOG_LEVEL=INFO
+    depends_on:
+      - prometheus
+      - alertmanager
+      - correlation
+    restart: unless-stopped
+    networks:
+      - aiops
+
+volumes:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:
+
+networks:
+  aiops:
+    driver: bridge

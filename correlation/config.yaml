@@ -1,0 +1,89 @@
+dependencies:
+  api:
+    depends_on: [postgres, redis]
+  worker:
+    depends_on: [postgres, redis]
+  web:
+    depends_on: [api]
+  postgres:
+    depends_on: []
+  redis:
+    depends_on: []
+
+correlation:
+  window_s: 300
+  rules:
+    - name: disk-pressure
+      alerts: [DiskAlmostFull, AnomalyDetected, HighCPUUsage, HighMemoryUsage]
+      same_instance: true
+      root_cause_priority: [DiskAlmostFull, AnomalyDetected, HighCPUUsage, HighMemoryUsage]
+
+    - name: anomaly-cluster
+      alerts: [AnomalyDetected, AnomalyScoreLow]
+      same_instance: true
+      root_cause_priority: [AnomalyDetected, AnomalyScoreLow]
+
+severity_rank:
+  critical: 4
+  warning: 3
+  info: 2
+
+inhibit:
+  - source_severity: critical
+    target_severity: warning
+    same_instance: true
+
+runbooks:
+  dry_run: true          # global default — set false per-runbook to arm it
+  max_actions_per_hour: 5
+  defaults:
+    cooldown_s: 900      # 15 min per runbook
+  rules:
+    DiskAlmostFull:
+      cooldown_s: 1800
+      dry_run: false     # armed: this one is safe to run for real
+      actions:
+        - name: prune-docker
+          cmd: ["docker", "system", "prune", "-f"]
+          timeout_s: 60
+        - name: check-disk
+          cmd: ["df", "-h", "/"]
+          timeout_s: 10
+    HighCPUUsage:
+      dry_run: true
+      actions:
+        - name: top-cpu
+          cmd: ["sh", "-c", "ps -eo pid,pcpu,comm --sort=-pcpu | head -15"]
+          timeout_s: 10
+    HighMemoryUsage:
+      dry_run: true
+      actions:
+        - name: top-mem
+          cmd: ["sh", "-c", "ps -eo pid,pmem,comm --sort=-pmem | head -15"]
+          timeout_s: 10
+
+runbooks:
+  dry_run: true
+  max_actions_per_hour: 5
+  defaults:
+    cooldown_s: 900
+  rules:
+    DiskAlmostFull:
+      cooldown_s: 1800
+      dry_run: false
+      actions:
+        - name: report-disk
+          cmd: ["df", "-h", "/"]
+          timeout_s: 10
+    HighCPUUsage:
+      dry_run: true
+      actions:
+        - name: top-cpu
+          cmd: ["sh", "-c", "ps -eo pid,pcpu,comm --sort=-pcpu | head -15"]
+          timeout_s: 10
+    HighMemoryUsage:
+      dry_run: true
+      actions:
+        - name: top-mem
+          cmd: ["sh", "-c", "ps -eo pid,pmem,comm --sort=-pmem | head -15"]
+          timeout_s: 10

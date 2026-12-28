@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# ML artifacts (model is regenerated on train)
+ml/model.joblib
+
+# Runtime data
+correlation/data/*.db
+correlation/data/*.db-journal
+*.db
+*.sqlite
+*.log
+
+# Env & IDE
+.env
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Docker
+docker-compose.override.yml
